@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>パスカルの三角錐（直角三角錐）</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #f3f4f6; font-family: sans-serif; }
+
+        /* 左上：平面上の数の合計 */
+        #plane-sum-display {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 1px;
+            padding: 4px;
+            border: 1px dashed transparent;
+            border-radius: 5px;
+            box-sizing: border-box;
+            color: #b91c1c;
+            font-weight: bold;
+            transform: scale(1);
+            transform-origin: top left;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #plane-sum-label { font-size: 15px; line-height: 1.25; white-space: nowrap; }
+        #plane-sum-value {
+            font-size: 36px;
+            line-height: 1.1;
+            padding: 1px 5px;
+            border-radius: 6px;
+            transition: color 0.15s, background-color 0.15s;
+        }
+        #plane-sum-value.matches-tribonacci {
+            color: #1d4ed8;
+            background: rgba(219, 234, 254, 0.96);
+            outline: 1px solid rgba(37, 99, 235, 0.42);
+        }
+        #plane-sum-display.is-editing,
+        .editable-overlay.is-editing {
+            border-color: rgba(37, 99, 235, 0.75);
+            background-color: rgba(255, 255, 255, 0.45);
+            cursor: move;
+        }
+        #plane-equation-display.is-editing { background-color: transparent; }
+        #sum-resize-handle {
+            display: none;
+            position: absolute;
+            right: -13px;
+            bottom: -13px;
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(107, 114, 128, 0.8);
+            border-radius: 7px;
+            box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+            cursor: nwse-resize;
+            touch-action: none;
+            z-index: 2;
+        }
+        #sum-resize-handle::before {
+            content: "";
+            position: absolute;
+            inset: 9px;
+            background: repeating-linear-gradient(135deg, transparent 0 2px, rgba(75, 85, 99, 0.8) 2px 3px);
+        }
+        #plane-sum-display.is-editing #sum-resize-handle { display: block; }
+
+        /* 右上：平面の式。右端を基準に拡大できる配置 */
+        #plane-equation-display {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 20;
+            padding: 0;
+            border: 1px dashed transparent;
+            border-radius: 8px;
+            background: transparent;
+            box-shadow: none;
+            color: #1d4ed8;
+            font-size: 22px;
+            line-height: 1.25;
+            font-weight: 700;
+            white-space: nowrap;
+            transform: scale(1);
+            transform-origin: top right;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #plane-equation-math .plane-n { color: #dc2626; }
+        #plane-equation-display .overlay-resize-handle {
+            left: -14px;
+            right: auto;
+            cursor: nesw-resize;
+        }
+        #plane-equation-display.is-moved .overlay-resize-handle {
+            left: auto;
+            right: -14px;
+            cursor: nwse-resize;
+        }
+
+        /* 再生・停止・移動ボタン */
+        #n-controls {
+            position: absolute;
+            left: 12px;
+            bottom: 12px;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0;
+            white-space: nowrap;
+        }
+        .n-control-button {
+            min-height: 38px;
+            padding: 5px 10px;
+            border: 2px solid #cbd5e1;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.88);
+            color: #334155;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 500;
+            line-height: 1.2;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        .n-control-button:active:not(:disabled) { background: #e2e8f0; }
+        .n-control-button:disabled { opacity: 0.45; cursor: default; }
+
+        /* トリボナッチ数列：1行全体をひとつのオブジェクトとして移動・拡縮 */
+        #tribonacci-display {
+            position: absolute;
+            left: 12px;
+            bottom: 72px;
+            z-index: 20;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 5px;
+            width: max-content;
+            padding: 6px 8px;
+            border: 1px dashed transparent;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.78);
+            box-shadow: 0 2px 7px rgba(0, 0, 0, 0.08);
+            color: #374151;
+            font-size: 16px;
+            line-height: 1.35;
+            white-space: nowrap;
+            transform: scale(1);
+            transform-origin: top left;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .trib-item {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            min-width: 34px;
+            padding: 3px 5px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            white-space: nowrap;
+            line-height: 1.15;
+        }
+        .trib-index { color: #475569; font-weight: 600; }
+        .trib-value { color: #334155; font-weight: 700; }
+        .trib-item.is-current {
+            border-color: #2563eb;
+            background: rgba(219, 234, 254, 0.96);
+        }
+        .trib-item.is-current .trib-index { color: #1d4ed8; }
+        .trib-item.is-current .trib-value { color: #1d4ed8; }
+
+        /* 各テキストオブジェクトのサイズ変更ハンドル */
+        .overlay-resize-handle {
+            display: none;
+            position: absolute;
+            right: -14px;
+            bottom: -14px;
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(107, 114, 128, 0.8);
+            border-radius: 7px;
+            box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+            cursor: nwse-resize;
+            touch-action: none;
+            z-index: 3;
+        }
+        .overlay-resize-handle::before {
+            content: "";
+            position: absolute;
+            inset: 9px;
+            background: repeating-linear-gradient(135deg, transparent 0 2px, rgba(75, 85, 99, 0.8) 2px 3px);
+        }
+        /* ハンドルは通常時に非表示。ダブルクリック後の編集モードだけ表示する。 */
+        .editable-overlay .overlay-resize-handle { display: none; }
+        .editable-overlay.is-editing .overlay-resize-handle { display: block; }
+
+        /* 右下：階層スライダー */
+        #layer-control {
+            position: absolute;
+            right: 12px;
+            bottom: 12px;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 9px 12px;
+            border: 1px solid rgba(203, 213, 225, 0.95);
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.88);
+            box-shadow: 0 2px 7px rgba(0, 0, 0, 0.08);
+            color: #374151;
+            font-size: 15px;
+            font-weight: 700;
+        }
+        #layerRange { width: 160px; margin: 0; accent-color: #2563eb; }
+        #layerVal { min-width: 18px; text-align: right; color: #1d4ed8; font-variant-numeric: tabular-nums; }
+
+        @media (max-width: 700px) {
+            #plane-equation-display { font-size: 17px; }
+            #n-controls { gap: 4px; bottom: 12px; }
+            .n-control-button { min-height: 36px; padding: 5px 7px; font-size: 12px; border-width: 1px; border-radius: 7px; }
+            #tribonacci-display { gap: 2px; font-size: 13px; }
+            .trib-item { min-width: 28px; padding: 2px 3px; }
+            #layer-control { gap: 6px; padding: 7px 9px; font-size: 13px; }
+            #layerRange { width: 120px; }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TrackballControls.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                packages: { '[+]': ['html'] }
+            },
+            chtml: { scale: 1 }
+        };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+    <div id="plane-sum-display" title="ダブルクリックで移動・拡縮モードを切り替え">
+        <div id="plane-sum-label">平面上の数の合計</div>
+        <div id="plane-sum-value">0</div>
+        <div id="sum-resize-handle" role="button" aria-label="合計表示のサイズを変更" title="ドラッグして拡大・縮小"></div>
+    </div>
+
+    <div id="plane-equation-display" class="editable-overlay" title="ダブルクリックで編集モードに切り替え。ドラッグで移動、ハンドルで拡縮">
+        <span id="plane-equation-math">\(x + 2y + 3z - (\color{orange}{0} - 2) = 0\)</span>
+        <div class="overlay-resize-handle" id="equation-resize-handle" role="button" aria-label="平面の式のサイズを変更" title="ドラッグして拡大・縮小"></div>
+    </div>
+
+    <div id="n-controls" aria-label="nの操作">
+        <button class="n-control-button" id="playButton" type="button">▶ 再生</button>
+        <button class="n-control-button" id="stopButton" type="button" disabled>Ⅱ 停止</button>
+        <button class="n-control-button" id="firstButton" type="button">↶ 最初</button>
+        <button class="n-control-button" id="previousButton" type="button">← 前へ</button>
+        <button class="n-control-button" id="nextButton" type="button">次へ →</button>
+    </div>
+
+    <div id="tribonacci-display" class="editable-overlay" title="ダブルクリックで移動・拡縮モードを切り替え">
+        <div class="overlay-resize-handle" id="tribonacci-resize-handle" role="button" aria-label="トリボナッチ数列のサイズを変更" title="ドラッグして拡大・縮小"></div>
+    </div>
+
+    <div id="layer-control">
+        <label for="layerRange">階層</label>
+        <input type="range" id="layerRange" min="0" max="10" value="8" step="1">
+        <span id="layerVal">8</span>
+    </div>
+
+    <script>
+        const memo = [];
+        function fact(num) {
+            if (num <= 1) return 1;
+            if (memo[num]) return memo[num];
+            let res = 1; for(let i = 2; i <= num; i++) res *= i;
+            memo[num] = res; return res;
+        }
+        function trinomial(n, i, j, k) {
+            return fact(n) / (fact(i) * fact(j) * fact(k));
+        }
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf3f4f6);
+        const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.01, 100000);
+        camera.position.set(0, 4, 18);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
+        // TrackballControls：上下の回転制限（真上・真下で止まる制限）がなく、どの向きにも自由に回せる
+        const controls = new THREE.TrackballControls(camera, renderer.domElement);
+        controls.rotateSpeed = 2.5;
+        controls.zoomSpeed = 1.2;
+        controls.panSpeed = 0.1;   // 右ドラッグ（平行移動）の感度。小さいほどゆっくり動く
+        controls.staticMoving = false;
+        controls.dynamicDampingFactor = 0.12;
+        controls.minDistance = 0;          // ズームの下限なし
+        controls.maxDistance = Infinity;   // ズームの上限なし
+
+        // 三角錐を画面の右上寄りに表示（値を変えると位置を調整できます）
+        const VIEW_SHIFT_X = 0.10;  // 右へずらす割合（画面幅に対して）
+        const VIEW_SHIFT_Y = 0.12;  // 上へずらす割合（画面高さに対して）
+        function applyViewOffset() {
+            const w = window.innerWidth, h = window.innerHeight;
+            camera.setViewOffset(w, h, -w * VIEW_SHIFT_X, h * VIEW_SHIFT_Y, w, h);
+        }
+        applyViewOffset();
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7); scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.6); dirLight.position.set(10, 20, 10); scene.add(dirLight);
+
+        const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+
+        const spriteCache = {};
+        function getCachedSprite(text) {
+            if (spriteCache[text]) {
+                const s = spriteCache[text].clone();
+                s.material = s.material.clone(); // 色を個別に変えられるよう独立させる
+                return s;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024; canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            const base = 8;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            ctx.beginPath(); ctx.arc(64 * base, 64 * base, 50 * base, 0, Math.PI * 2); ctx.fill();
+            ctx.lineWidth = 5 * base; ctx.strokeStyle = '#1e3a8a'; ctx.stroke();
+            let fontSize = 44 * base;
+            if (text.length > 2) fontSize = 32 * base;
+            if (text.length > 4) fontSize = 24 * base;
+            ctx.fillStyle = '#000000'; ctx.font = `bold ${fontSize}px sans-serif`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(text, 64 * base, 64 * base);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.minFilter = THREE.LinearMipmapLinearFilter; texture.magFilter = THREE.LinearFilter;
+            if (maxAnisotropy > 0) texture.anisotropy = maxAnisotropy;
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            sprite.scale.set(0.45, 0.45, 0.45);
+            spriteCache[text] = sprite;
+            return sprite.clone();
+        }
+
+        let meshGroup = new THREE.Group();
+        let spriteGroup = new THREE.Group();
+        let axisGroup = new THREE.Group();
+        scene.add(meshGroup);
+        scene.add(spriteGroup);
+        scene.add(axisGroup);
+
+        // ===== 直角三角錐（頂点で3辺が直交）の幾何 =====
+        // 3本の直交する辺ベクトル a, b, c（長さはすべて spacing）を、
+        // a+b+c が真下(-y)を向くように配置する。
+        //   各ベクトルの鉛直成分   : -spacing/√3
+        //   各ベクトルの水平成分の長さ: spacing*√(2/3)（水平面内で120°ずつ）
+        // → 各階層 (i+j+k=n) は水平な正三角形になり、a·b = 0 が成り立つ。
+        const spacing = 1.2;
+        const heightFactor = spacing / Math.sqrt(3);          // 1階層あたりの高さ
+        const horizR = spacing * Math.sqrt(2 / 3);            // 水平成分の長さ
+        const uA = new THREE.Vector2(0, 1);                   // (x, z) 方向の単位ベクトル
+        const uB = new THREE.Vector2(-Math.sqrt(3) / 2, -0.5);
+        const uC = new THREE.Vector2(Math.sqrt(3) / 2, -0.5);
+
+        // 格子座標 (x,y,z)=(i,j,k) → ワールド座標：P = apex + x*LA + y*LB + z*LC
+        const LA = new THREE.Vector3(horizR * uA.x, -heightFactor, horizR * uA.y);
+        const LB = new THREE.Vector3(horizR * uB.x, -heightFactor, horizR * uB.y);
+        const LC = new THREE.Vector3(horizR * uC.x, -heightFactor, horizR * uC.y);
+        let apexY = 0;
+
+        // ワールド座標 → 格子座標 (i,j,k) への変換行列（LA,LB,LC を列とする行列の逆行列）
+        const basisMatrix = new THREE.Matrix3().set(
+            LA.x, LB.x, LC.x,
+            LA.y, LB.y, LC.y,
+            LA.z, LB.z, LC.z
+        );
+        const invBasisMatrix = basisMatrix.clone().invert();
+
+        // スライス平面を、格子模様＋くっきりした縁取りで見やすくする。
+        // 三角錐（i,j,k≥0 かつ i+j+k≤maxLayer の範囲）に触れている部分だけ濃く、
+        // それ以外の部分はうすく表示するシェーダー。
+        function makeSliceGridTexture() {
+            const size = 512;
+            const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
+            const cx = cv.getContext('2d');
+            cx.fillStyle = 'rgba(239,68,68,0.30)'; cx.fillRect(0, 0, size, size);
+            cx.strokeStyle = 'rgba(255,255,255,0.55)'; cx.lineWidth = 3;
+            const n = 12, step = size / n;
+            // タイル境界で間隔が広がらないよう、各区画の中央に等間隔で線を配置する。
+            // RepeatWrappingで隣のタイルへ続けても、線と線の間隔は常にstepになる。
+            for (let i = 0; i < n; i++) {
+                const p = (i + 0.5) * step;
+                cx.beginPath(); cx.moveTo(p, 0); cx.lineTo(p, size); cx.stroke();
+                cx.beginPath(); cx.moveTo(0, p); cx.lineTo(size, p); cx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(cv);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+        const SLICE_OUTSIDE_OPACITY = 0.05; // 三角錐に触れていない部分の不透明度（うすく）
+        const SLICE_INSIDE_OPACITY = 0.85;  // 三角錐に触れている（切断面になっている）部分の不透明度（見やすさを向上）
+        const slicePlaneGeo = new THREE.PlaneGeometry(1, 1);
+        const slicePlaneMat = new THREE.ShaderMaterial({
+            uniforms: {
+                map: { value: makeSliceGridTexture() },
+                maxLayer: { value: 1 },
+                invBasis: { value: invBasisMatrix },
+                outsideOpacity: { value: SLICE_OUTSIDE_OPACITY },
+                insideOpacity: { value: SLICE_INSIDE_OPACITY },
+                borderColor: { value: new THREE.Color(0xff0000) },
+            },
+            vertexShader: `
+                varying vec2 vUv;
+                varying vec3 vWorldPos;
+                void main() {
+                    vUv = uv * 6.0;
+                    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+                    vWorldPos = worldPos.xyz;
+                    gl_Position = projectionMatrix * viewMatrix * worldPos;
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D map;
+                uniform float maxLayer;
+                uniform mat3 invBasis;
+                uniform float outsideOpacity;
+                uniform float insideOpacity;
+                uniform vec3 borderColor;
+                varying vec2 vUv;
+                varying vec3 vWorldPos;
+                void main() {
+                    vec4 tex = texture2D(map, vUv);
+                    vec3 lat = invBasis * vWorldPos; // 格子座標 (i, j, k)
+                    float margin = 0.04;
+                    float inI = smoothstep(-margin, margin, lat.x);
+                    float inJ = smoothstep(-margin, margin, lat.y);
+                    float inK = smoothstep(-margin, margin, lat.z);
+                    float sum = lat.x + lat.y + lat.z;
+                    float inSum = smoothstep(maxLayer + margin, maxLayer - margin, sum);
+                    float inside = inI * inJ * inK * inSum;
+                    float alpha = mix(outsideOpacity, insideOpacity, inside) * tex.a;
+
+                    // 三角錐の表面と交わる境界線（切断面の輪郭）を描く。
+                    // 4つの面（i=0, j=0, k=0, i+j+k=maxLayer）までの距離のうち
+                    // 一番近いものが 0 に近いところ＝実際の切り口の輪郭線。
+                    float m = min(min(lat.x, lat.y), min(lat.z, maxLayer - sum));
+                    float borderWidth = 0.012; // 他の枠線と同じくらい細く
+                    float ridge = 1.0 - smoothstep(0.0, borderWidth, abs(m));
+                    vec3 finalColor = mix(tex.rgb, borderColor, ridge);
+                    alpha = max(alpha, ridge * 0.95);
+
+                    gl_FragColor = vec4(finalColor, alpha);
+                }
+            `,
+            transparent: true,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+        });
+        const slicePlaneMesh = new THREE.Mesh(slicePlaneGeo, slicePlaneMat);
+        slicePlaneMesh.renderOrder = 1.5; // 三角錐の面より後に描き、埋もれて見えにくくなるのを防ぐ
+        const sliceEdges = new THREE.EdgesGeometry(slicePlaneGeo);
+        const sliceLineMat = new THREE.LineBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.95, depthTest: false });
+        const sliceLine = new THREE.LineSegments(sliceEdges, sliceLineMat);
+        sliceLine.renderOrder = 3; // 縁取りは常に前面に見えるようにする
+        scene.add(slicePlaneMesh);
+        scene.add(sliceLine);
+
+        let currentMaxLayer = -1;
+        let sliceRadius = 1;
+        const MAX_N = 10;
+        const TRIBONACCI = [0, 0, 1, 1, 2, 4, 7, 13, 24, 44, 81];
+        let currentN = 0;
+        const ON_PLANE_COLOR = 0xef4444;   // 平面上の点をこの色で強調（平面と同じ赤系）
+        const DEFAULT_COLOR = 0xffffff;    // 通常の点の色（白＝元の見た目）
+        const OPACITY_ON_PLANE = 1.0;       // 平面上の点
+        const OPACITY_CUT_SIDE = 0.15;      // 「うすく表示」に選ばれている側の点
+        const OPACITY_KEEP_SIDE = 0.55;     // もう一方の側の点
+
+        function rebuildGeometry() {
+            const maxLayer = parseInt(document.getElementById('layerRange').value);
+            if (maxLayer === currentMaxLayer) return;
+            currentMaxLayer = maxLayer;
+            slicePlaneMat.uniforms.maxLayer.value = maxLayer;
+
+            while(meshGroup.children.length > 0){ meshGroup.remove(meshGroup.children[0]); }
+            while(spriteGroup.children.length > 0){ spriteGroup.remove(spriteGroup.children[0]); }
+            while(axisGroup.children.length > 0){ axisGroup.remove(axisGroup.children[0]); }
+
+            const totalHeight = maxLayer * heightFactor;
+            apexY = 0; // 頂点(n=0)がワールド原点
+
+            function getNodePosition(n, i, j, k) {
+                const y = -n * heightFactor; // 頂点が y=0、下の階層ほど下へ
+                const x = horizR * (i * uA.x + j * uB.x + k * uC.x);
+                const z = horizR * (i * uA.y + j * uB.y + k * uC.y);
+                return new THREE.Vector3(x, y, z);
+            }
+
+            for (let n = 1; n <= maxLayer; n++) {
+                const pA = getNodePosition(n, n, 0, 0); const pB = getNodePosition(n, 0, n, 0); const pC = getNodePosition(n, 0, 0, n);
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([pA.x, pA.y, pA.z, pB.x, pB.y, pB.z, pC.x, pC.y, pC.z]), 3));
+                const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x3b82f6, opacity: 0.05, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+                meshGroup.add(mesh);
+                const line = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.3 }));
+                meshGroup.add(line);
+            }
+
+            const vTop = getNodePosition(0, 0, 0, 0);
+            const vBottomA = getNodePosition(maxLayer, maxLayer, 0, 0);
+            if (maxLayer >= 1) {
+                const vBottomB = getNodePosition(maxLayer, 0, maxLayer, 0); const vBottomC = getNodePosition(maxLayer, 0, 0, maxLayer);
+                const outerGeometry = new THREE.BufferGeometry();
+                outerGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+                    vBottomA.x, vBottomA.y, vBottomA.z, vBottomB.x, vBottomB.y, vBottomB.z, vBottomC.x, vBottomC.y, vBottomC.z,
+                    vTop.x, vTop.y, vTop.z, vBottomA.x, vBottomA.y, vBottomA.z, vBottomB.x, vBottomB.y, vBottomB.z,
+                    vTop.x, vTop.y, vTop.z, vBottomB.x, vBottomB.y, vBottomB.z, vBottomC.x, vBottomC.y, vBottomC.z,
+                    vTop.x, vTop.y, vTop.z, vBottomC.x, vBottomC.y, vBottomC.z, vBottomA.x, vBottomA.y, vBottomA.z,
+                ]), 3));
+                outerGeometry.computeVertexNormals();
+                meshGroup.add(new THREE.Mesh(outerGeometry, new THREE.MeshPhongMaterial({ color: 0x1d4ed8, opacity: 0.02, transparent: true, side: THREE.DoubleSide, depthWrite: false })));
+                meshGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(outerGeometry), new THREE.LineBasicMaterial({ color: 0x1e4ea8, transparent: true, opacity: 0.3 })));
+            }
+
+            // ===== x・y・z 軸（頂点＝原点を中心に、3辺の方向へ薄く表示）=====
+            const axisDefs = [
+                { dir: LA, color: 0xf97316, css: '#f97316', name: 'x' },
+                { dir: LB, color: 0x16a34a, css: '#16a34a', name: 'y' },
+                { dir: LC, color: 0x9333ea, css: '#9333ea', name: 'z' },
+            ];
+            const posLen = (maxLayer + 1.5) / 1;   // 格子単位での正方向の長さ
+            const negLen = 1.5;                    // 負方向は短めに
+            axisDefs.forEach(ax => {
+                const unit = ax.dir.clone().divideScalar(spacing);   // 単位ベクトル
+                const pPos = unit.clone().multiplyScalar(posLen * spacing);
+                const pNeg = unit.clone().multiplyScalar(-negLen * spacing);
+                const mkLine = (p1, p2, op) => new THREE.Line(
+                    new THREE.BufferGeometry().setFromPoints([p1, p2]),
+                    new THREE.LineBasicMaterial({ color: ax.color, transparent: true, opacity: op, depthTest: false }));
+                const l1 = mkLine(new THREE.Vector3(0, 0, 0), pPos, 0.4); l1.renderOrder = 1;
+                const l2 = mkLine(new THREE.Vector3(0, 0, 0), pNeg, 0.18); l2.renderOrder = 1;
+                axisGroup.add(l1); axisGroup.add(l2);
+                // 軸ラベル（正方向の先端）
+                const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+                const cx = cv.getContext('2d');
+                cx.fillStyle = ax.css; cx.font = 'italic bold 84px serif';
+                cx.textAlign = 'center'; cx.textBaseline = 'middle';
+                cx.fillText(ax.name, 64, 68);
+                const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.75, depthTest: false }));
+                lab.position.copy(pPos).add(unit.clone().multiplyScalar(0.4));
+                lab.scale.set(0.7, 0.7, 0.7); lab.renderOrder = 3;
+                axisGroup.add(lab);
+            });
+
+            // 三角錐全体（重心）が画面中心に来るよう、カメラの注視点を移動（相対的な視点は維持）
+            // 注視点は「重心から x 成分を除いた点」= 格子座標 (0, n/4, n/4)。
+            // y-z 平面上にあるので、視線が y-z 平面内に入り、y軸とz軸が画面上で同じ縦線に揃う。
+            const newTarget = new THREE.Vector3()
+                .addScaledVector(LB, maxLayer / 4).addScaledVector(LC, maxLayer / 4);
+            camera.position.add(newTarget.clone().sub(controls.target));
+            controls.target.copy(newTarget);
+
+            // 原点（頂点）から最も遠い頂点までの距離をスライサー半径の基準にする
+            sliceRadius = Math.max(vBottomA.length(), 1) * 1.3;
+            slicePlaneMesh.scale.set(sliceRadius * 2.5, sliceRadius * 2.5, 1);
+            sliceLine.scale.set(sliceRadius * 2.5, sliceRadius * 2.5, 1);
+
+            for (let n = 0; n <= maxLayer; n++) {
+                for (let i = 0; i <= n; i++) {
+                    for (let j = 0; j <= n - i; j++) {
+                        const k = n - i - j;
+                        const pos = getNodePosition(n, i, j, k);
+                        const val = trinomial(n, i, j, k);
+                        const sprite = getCachedSprite(val.toString());
+                        sprite.position.copy(pos);
+                        sprite.userData.i = i; sprite.userData.j = j; sprite.userData.k = k; sprite.userData.val = val;
+                        sprite.renderOrder = 2;
+                        spriteGroup.add(sprite);
+                    }
+                }
+            }
+        }
+
+        function updateSlice() {
+            rebuildGeometry();
+
+            // 平面 x + 2y + 3z - (n - 2) = 0。nは階層スライダーから独立している。
+            const pa = 1, pb = 2, pc = 3, pd = currentN - 2;
+            const removeGreater = true;
+
+            const N = new THREE.Vector3()
+                .addScaledVector(LA, pa).addScaledVector(LB, pb).addScaledVector(LC, pc)
+                .divideScalar(spacing * spacing);
+            const len = N.length();
+
+            if (len < 1e-9) {
+                slicePlaneMesh.visible = false;
+                sliceLine.visible = false;
+                spriteGroup.children.forEach(sprite => {
+                    sprite.visible = true;
+                    sprite.material.color.set(DEFAULT_COLOR);
+                    sprite.material.opacity = OPACITY_ON_PLANE;
+                });
+                document.getElementById('plane-sum-value').innerText = '―';
+                document.getElementById('plane-sum-value').classList.remove('matches-tribonacci');
+                return;
+            }
+            slicePlaneMesh.visible = true;
+            sliceLine.visible = true;
+
+            let normal = N.clone().divideScalar(len);
+            let constant = (pd + N.y * apexY) / len;
+            if (!removeGreater) { normal.negate(); constant = -constant; }
+
+            const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+            slicePlaneMesh.quaternion.copy(q);
+            slicePlaneMesh.position.copy(normal).multiplyScalar(constant);
+            sliceLine.quaternion.copy(q);
+            sliceLine.position.copy(slicePlaneMesh.position);
+
+            const EPS = 1e-6;
+            let onPlaneSum = 0;
+            spriteGroup.children.forEach(sprite => {
+                const { i, j, k, val } = sprite.userData;
+                const diff = (pa * i + pb * j + pc * k) - pd;
+                const onPlane = Math.abs(diff) < EPS;
+                sprite.visible = true;
+                if (onPlane) {
+                    sprite.material.color.set(ON_PLANE_COLOR);
+                    sprite.material.opacity = OPACITY_ON_PLANE;
+                    onPlaneSum += val;
+                } else {
+                    sprite.material.color.set(DEFAULT_COLOR);
+                    const onFadedSide = removeGreater ? (diff > 0) : (diff < 0);
+                    sprite.material.opacity = onFadedSide ? OPACITY_CUT_SIDE : OPACITY_KEEP_SIDE;
+                }
+            });
+
+            const sumValue = document.getElementById('plane-sum-value');
+            sumValue.innerText = onPlaneSum;
+            sumValue.classList.toggle('matches-tribonacci', onPlaneSum === TRIBONACCI[currentN]);
+        }
+
+        function renderTribonacciRow() {
+            const row = document.getElementById('tribonacci-display');
+            TRIBONACCI.forEach((value, index) => {
+                const item = document.createElement('span');
+                item.className = 'trib-item';
+                item.dataset.index = String(index);
+
+                const term = document.createElement('span');
+                term.className = 'trib-index';
+                const subscripts = ['₀','₁','₂','₃','₄','₅','₆','₇','₈','₉','₁₀'];
+                term.textContent = `T${subscripts[index]}`;
+
+                const number = document.createElement('span');
+                number.className = 'trib-value';
+                number.textContent = String(value);
+
+                // 項番号を上段、対応する項の値を下段に配置する。
+                item.append(term, number);
+                row.appendChild(item);
+            });
+        }
+        renderTribonacciRow();
+
+        function renderPlaneEquation() {
+            const formula = document.getElementById('plane-equation-math');
+            formula.innerHTML = `\\(x + 2y + 3z - (\\textcolor{red}{${currentN}} - 2) = 0\\)`;
+            if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+                window.MathJax.typesetClear([formula]);
+                window.MathJax.typesetPromise([formula]).catch(error => {
+                    console.error('平面の式の描画に失敗しました:', error);
+                });
+            }
+        }
+
+        function updateUIValues() {
+            // 階層表示はスライダーの値、平面式・数列の添字は独立したcurrentNを表示する。
+            document.getElementById('layerVal').innerText = document.getElementById('layerRange').value;
+            document.querySelectorAll('#tribonacci-display .trib-item').forEach((item, index) => {
+                item.classList.toggle('is-current', index === currentN);
+            });
+        }
+
+        let playbackTimer = null;
+        function stopPlayback() {
+            if (playbackTimer !== null) {
+                clearInterval(playbackTimer);
+                playbackTimer = null;
+            }
+            document.getElementById('playButton').disabled = false;
+            document.getElementById('stopButton').disabled = true;
+        }
+
+        function setCurrentN(value) {
+            const nextN = Math.max(0, Math.min(MAX_N, Math.round(Number(value) || 0)));
+            currentN = nextN;
+            updateUIValues();
+            renderPlaneEquation();
+            updateSlice();
+            if (currentN >= MAX_N) stopPlayback();
+        }
+
+        function startPlayback() {
+            if (playbackTimer !== null || currentN >= MAX_N) return;
+            document.getElementById('playButton').disabled = true;
+            document.getElementById('stopButton').disabled = false;
+            playbackTimer = setInterval(() => {
+                if (currentN >= MAX_N) {
+                    stopPlayback();
+                    return;
+                }
+                setCurrentN(currentN + 1);
+            }, 1000);
+        }
+
+        document.getElementById('playButton').addEventListener('click', startPlayback);
+        document.getElementById('stopButton').addEventListener('click', stopPlayback);
+        document.getElementById('firstButton').addEventListener('click', () => setCurrentN(0));
+        document.getElementById('previousButton').addEventListener('click', () => setCurrentN(currentN - 1));
+        document.getElementById('nextButton').addEventListener('click', () => setCurrentN(currentN + 1));
+        document.getElementById('layerRange').addEventListener('input', () => {
+            // 階層スライダーは3D三角錐の表示範囲だけを変更し、nは変更しない。
+            updateUIValues();
+            updateSlice();
+        });
+
+        setCurrentN(0);
+
+        // ===== 初期カメラ：x軸＝右、y軸＝奥、z軸＝上 =====
+        // 三角錐の3辺（LA,LB,LC）がそれぞれ x,y,z 軸。右手系で A×B = C なので、
+        // 「右=A、奥=B、上=C」は矛盾なく成立する。真正面だと奥行きの y 軸が点に潰れるため、
+        // 少しだけ上から見る（角度は下の定数で調整可）。
+        const INIT_AZIMUTH_DEG = 0;     // 右側へ回り込む角度（0 で y軸・z軸が画面上で同じ縦線に揃う）
+        const INIT_ELEVATION_DEG = 25;  // 上から見下ろす角度
+        const INIT_DISTANCE = 18.5;
+        function setInitialCamera() {
+            const ax = LA.clone().normalize(), ay = LB.clone().normalize(), az = LC.clone().normalize();
+            const az_ = INIT_AZIMUTH_DEG * Math.PI / 180, el = INIT_ELEVATION_DEG * Math.PI / 180;
+            const offset = new THREE.Vector3()
+                .addScaledVector(ay, -Math.cos(el) * Math.cos(az_))   // 手前側（y軸の逆）
+                .addScaledVector(ax,  Math.cos(el) * Math.sin(az_))   // 右側
+                .addScaledVector(az,  Math.sin(el))                   // 上側
+                .multiplyScalar(INIT_DISTANCE);
+            camera.up.copy(az);                                       // 画面の上 = z軸方向
+            camera.position.copy(controls.target).add(offset);
+            camera.lookAt(controls.target);
+            controls.update();
+        }
+        setInitialCamera();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            applyViewOffset();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            controls.handleResize();
+        });
+
+        function animate() {
+            requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera);
+        }
+        animate();
+
+        // ===== 平面式・トリボナッチ数列の移動／拡縮 =====
+        // ダブルタップ（またはダブルクリック）で編集モード。通常時は3D表示を妨げない。
+        function enableEditableOverlay(displayId, handleId, options = {}) {
+            const display = document.getElementById(displayId);
+            const handle = document.getElementById(handleId);
+            const anchorRight = !!options.anchorRight;
+            let rightAnchored = anchorRight;
+            let editing = false;
+            let scale = 1;
+            let pointerStart = null;
+            let pointerMoved = false;
+            let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+            let startScale = 1;
+            let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+            let resizing = false;
+
+            // 下端配置の数列行は、画面上の現在位置を保ったまま top/left 基準へ変換する。
+            if (!anchorRight) {
+                const rect = display.getBoundingClientRect();
+                display.style.left = `${rect.left}px`;
+                display.style.top = `${rect.top}px`;
+                display.style.right = 'auto';
+                display.style.bottom = 'auto';
+                display.style.transformOrigin = 'top left';
+            }
+
+            function toggleEditing() {
+                editing = !editing;
+                display.classList.toggle('is-editing', editing);
+            }
+
+            display.addEventListener('pointerdown', event => {
+                if (event.target === handle) return;
+                event.stopPropagation();
+                pointerStart = { id: event.pointerId };
+                pointerMoved = false;
+                startX = event.clientX;
+                startY = event.clientY;
+                const rect = display.getBoundingClientRect();
+                startLeft = rect.left;
+                startTop = rect.top;
+                display.setPointerCapture(event.pointerId);
+            });
+
+            display.addEventListener('pointermove', event => {
+                if (!pointerStart || pointerStart.id !== event.pointerId) return;
+                const dx = event.clientX - startX;
+                const dy = event.clientY - startY;
+                if (!pointerMoved && Math.hypot(dx, dy) > 5) {
+                    pointerMoved = true;
+                    if (editing && rightAnchored) {
+                        display.style.left = `${startLeft}px`;
+                        display.style.top = `${startTop}px`;
+                        display.style.right = 'auto';
+                        display.style.transformOrigin = 'top left';
+                        display.classList.add('is-moved');
+                        rightAnchored = false;
+                    }
+                }
+                if (!pointerMoved || !editing) return;
+                event.preventDefault();
+                const left = Math.max(0, Math.min(window.innerWidth - 40, startLeft + dx));
+                const top = Math.max(0, Math.min(window.innerHeight - 40, startTop + dy));
+                display.style.left = `${left}px`;
+                display.style.top = `${top}px`;
+            });
+
+            display.addEventListener('pointerup', event => {
+                if (!pointerStart || pointerStart.id !== event.pointerId) return;
+                const wasMoved = pointerMoved;
+                pointerStart = null;
+                pointerMoved = false;
+                if (!wasMoved) {
+                    const now = Date.now();
+                    const closeToPrevious = Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 28;
+                    if (now - lastTapTime < 500 && closeToPrevious) {
+                        lastTapTime = 0;
+                        toggleEditing();
+                    } else {
+                        lastTapTime = now;
+                        lastTapX = event.clientX;
+                        lastTapY = event.clientY;
+                    }
+                } else {
+                    lastTapTime = 0;
+                }
+                if (display.hasPointerCapture(event.pointerId)) display.releasePointerCapture(event.pointerId);
+            });
+
+            display.addEventListener('pointercancel', event => {
+                pointerStart = null;
+                pointerMoved = false;
+                lastTapTime = 0;
+                if (display.hasPointerCapture(event.pointerId)) display.releasePointerCapture(event.pointerId);
+            });
+
+            handle.addEventListener('pointerdown', event => {
+                if (!editing) return;
+                event.preventDefault();
+                event.stopPropagation();
+                resizing = true;
+                startX = event.clientX;
+                startY = event.clientY;
+                startScale = scale;
+                handle.setPointerCapture(event.pointerId);
+            });
+
+            handle.addEventListener('pointermove', event => {
+                if (!resizing) return;
+                event.preventDefault();
+                const dx = rightAnchored ? (startX - event.clientX) : (event.clientX - startX);
+                const dy = event.clientY - startY;
+                const change = (dx + dy) / 2 / 180;
+                const rect = display.getBoundingClientRect();
+                const baseWidth = Math.max(display.offsetWidth, 1);
+                const baseHeight = Math.max(display.offsetHeight, 1);
+                const availableX = rightAnchored
+                    ? (rect.right - 8) / baseWidth
+                    : (window.innerWidth - rect.left - 8) / baseWidth;
+                const availableY = (window.innerHeight - rect.top - 8) / baseHeight;
+                const maxScale = Math.max(0.5, Math.min(3, availableX, availableY));
+                scale = Math.max(0.5, Math.min(maxScale, startScale + change));
+                display.style.transform = `scale(${scale})`;
+            });
+
+            const finishResize = event => {
+                if (!resizing) return;
+                resizing = false;
+                if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+            };
+            handle.addEventListener('pointerup', finishResize);
+            handle.addEventListener('pointercancel', finishResize);
+            handle.addEventListener('lostpointercapture', () => { resizing = false; });
+            display.addEventListener('lostpointercapture', () => {
+                pointerStart = null;
+                pointerMoved = false;
+            });
+        }
+
+        enableEditableOverlay('plane-equation-display', 'equation-resize-handle', { anchorRight: true });
+        enableEditableOverlay('tribonacci-display', 'tribonacci-resize-handle');
+
+        // ===== 既存の合計表示の移動・拡縮操作 =====
+        const sumDisplay = document.getElementById('plane-sum-display');
+        const sumResizeHandle = document.getElementById('sum-resize-handle');
+        let sumEditing = false;
+        let sumScale = 1;
+        let sumDragMode = null;
+        let sumPointerStart = null;
+        let sumPointerMoved = false;
+        let sumStartX = 0, sumStartY = 0;
+        let sumStartLeft = 12, sumStartTop = 12;
+        let sumStartScale = 1;
+        let lastSumTapTime = 0;
+        let lastSumTapX = 0, lastSumTapY = 0;
+
+        function toggleSumEditing() {
+            sumEditing = !sumEditing;
+            sumDisplay.classList.toggle('is-editing', sumEditing);
+        }
+
+        sumDisplay.addEventListener('pointerdown', event => {
+            if (event.target === sumResizeHandle) return;
+            event.stopPropagation();
+            sumPointerStart = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+            sumPointerMoved = false;
+            sumDragMode = null;
+            sumStartX = event.clientX;
+            sumStartY = event.clientY;
+            const rect = sumDisplay.getBoundingClientRect();
+            sumStartLeft = rect.left;
+            sumStartTop = rect.top;
+            sumDisplay.setPointerCapture(event.pointerId);
+        });
+
+        sumDisplay.addEventListener('pointermove', event => {
+            if (!sumPointerStart || sumPointerStart.pointerId !== event.pointerId) return;
+            const dx = event.clientX - sumStartX;
+            const dy = event.clientY - sumStartY;
+            if (!sumPointerMoved && Math.hypot(dx, dy) > 5) {
+                sumPointerMoved = true;
+                if (sumEditing) sumDragMode = 'move';
+            }
+            if (sumDragMode !== 'move') return;
+            event.preventDefault();
+            const left = Math.max(0, Math.min(window.innerWidth - 40, sumStartLeft + dx));
+            const top = Math.max(0, Math.min(window.innerHeight - 40, sumStartTop + dy));
+            sumDisplay.style.left = `${left}px`;
+            sumDisplay.style.top = `${top}px`;
+        });
+
+        sumDisplay.addEventListener('pointerup', event => {
+            if (event.target === sumResizeHandle) return;
+            if (!sumPointerStart || sumPointerStart.pointerId !== event.pointerId) return;
+            const wasMoved = sumPointerMoved;
+            sumPointerStart = null;
+            sumPointerMoved = false;
+            sumDragMode = null;
+            if (!wasMoved) {
+                const now = Date.now();
+                const closeToPreviousTap = Math.hypot(event.clientX - lastSumTapX, event.clientY - lastSumTapY) < 28;
+                if (now - lastSumTapTime < 500 && closeToPreviousTap) {
+                    lastSumTapTime = 0;
+                    toggleSumEditing();
+                } else {
+                    lastSumTapTime = now;
+                    lastSumTapX = event.clientX;
+                    lastSumTapY = event.clientY;
+                }
+            } else {
+                lastSumTapTime = 0;
+            }
+            if (sumDisplay.hasPointerCapture(event.pointerId)) sumDisplay.releasePointerCapture(event.pointerId);
+        });
+
+        sumDisplay.addEventListener('pointercancel', event => {
+            sumPointerStart = null;
+            sumPointerMoved = false;
+            sumDragMode = null;
+            lastSumTapTime = 0;
+            if (sumDisplay.hasPointerCapture(event.pointerId)) sumDisplay.releasePointerCapture(event.pointerId);
+        });
+
+        sumResizeHandle.addEventListener('pointerdown', event => {
+            if (!sumEditing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            sumPointerStart = null;
+            sumDragMode = 'resize';
+            sumStartX = event.clientX;
+            sumStartY = event.clientY;
+            sumStartScale = sumScale;
+            sumResizeHandle.setPointerCapture(event.pointerId);
+        });
+
+        sumResizeHandle.addEventListener('pointermove', event => {
+            if (sumDragMode !== 'resize') return;
+            event.preventDefault();
+            const change = ((event.clientX - sumStartX) + (event.clientY - sumStartY)) / 2 / 180;
+            sumScale = Math.max(0.55, Math.min(3, sumStartScale + change));
+            sumDisplay.style.transform = `scale(${sumScale})`;
+        });
+
+        const finishSumResize = event => {
+            if (sumDragMode !== 'resize') return;
+            sumDragMode = null;
+            if (sumResizeHandle.hasPointerCapture(event.pointerId)) sumResizeHandle.releasePointerCapture(event.pointerId);
+        };
+        sumResizeHandle.addEventListener('pointerup', finishSumResize);
+        sumResizeHandle.addEventListener('pointercancel', finishSumResize);
+        sumResizeHandle.addEventListener('lostpointercapture', () => {
+            if (sumDragMode === 'resize') sumDragMode = null;
+        });
+        sumDisplay.addEventListener('lostpointercapture', () => {
+            sumPointerStart = null;
+            sumPointerMoved = false;
+            if (sumDragMode === 'move') sumDragMode = null;
+        });
+    </script>
+</body>
+</html>
